@@ -19,6 +19,7 @@ object KioskPolicy {
     fun isDeviceOwner(c: Context): Boolean = dpm(c).isDeviceOwnerApp(c.packageName)
 
     /** Re-applies every policy from the saved settings. Safe to call repeatedly. */
+    @Suppress("DEPRECATION")
     fun apply(c: Context) {
         if (!isDeviceOwner(c)) return
         val dpm = dpm(c)
@@ -31,6 +32,10 @@ object KioskPolicy {
         // 2. Lock-task UI: Home button only. No status bar / notifications / quick settings
         //    (that is what stops a user pulling down the hotspot toggle), no recents, no power menu.
         dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_HOME)
+
+        // 2b. Turn the status bar off completely: the notification panel and quick settings
+        //     cannot be dragged down from the top, in the kiosk or in any allowed app.
+        runCatching { dpm.setStatusBarDisabled(admin, true) }
 
         // 3. Hotspot / tethering block (admin can switch this in the admin screen).
         setRestriction(c, UserManager.DISALLOW_CONFIG_TETHERING, Prefs.blockHotspot(c))
@@ -66,6 +71,7 @@ object KioskPolicy {
         ).forEach { runCatching { dpm.clearUserRestriction(admin, it) } }
         runCatching { dpm.setLockTaskPackages(admin, emptyArray()) }
         runCatching { dpm.setKeyguardDisabled(admin, false) }
+        runCatching { dpm.setStatusBarDisabled(admin, false) }
         runCatching { dpm.clearDeviceOwnerApp(c.packageName) }
     }
 
